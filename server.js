@@ -1,52 +1,75 @@
+require("dotenv").config();
 const express = require("express");
-const mysql = require("mysql2");
+const mysql = require("mysql2/promise");
 const cors = require("cors");
+const path = require("path");
 
 const app = express();
-app.use(express.json());
 app.use(cors());
+app.use(express.json());
 
-// ✅ MySQL connection (use WAMP details)
-const db = mysql.createConnection({
-  host: "localhost",
-  user: "root",         // your phpMyAdmin username
-  password: "",         // your phpMyAdmin password (default is empty in WAMP)
-  database: "buttonsdb"
+// ✅ Serve static files from project root
+app.use(express.static(__dirname));
+
+// ✅ Routes for frontend
+app.get("/", (req, res) => {
+  res.sendFile(path.join(__dirname, "index.html")); // main page
 });
 
-// ✅ connect to DB
-db.connect((err) => {
-  if (err) {
-    console.error("MySQL connection error:", err);
-    process.exit(1);
+app.get("/view", (req, res) => {
+  res.sendFile(path.join(__dirname, "view.html")); // view page
+});
+
+// ✅ MySQL connection pool
+const pool = mysql.createPool({
+  host: process.env.DB_HOST,
+  user: process.env.DB_USER,
+  password: process.env.DB_PASSWORD,
+  database: process.env.DB_NAME,
+  port: process.env.DB_PORT,
+});
+
+// Test DB connection on startup
+(async () => {
+  try {
+    const conn = await pool.getConnection();
+    console.log("✅ Connected to MySQL Database");
+    conn.release();
+  } catch (err) {
+    console.error("❌ MySQL connection error:", err);
   }
-  console.log("✅ MySQL connected...");
-});
+})();
 
-// ✅ API to store button event
-app.post("/event", (req, res) => {
+// ✅ Save event
+app.post("/event", async (req, res) => {
   const { ch_no, status } = req.body;
-  console.log("Button Clicked:", ch_no, "Status:", status);
-
-  const query = "INSERT INTO events (ch_no, status) VALUES (?, ?)";
-  db.query(query, [ch_no, status], (err, result) => {
-    if (err) {
-      console.error("DB Error:", err);
-      return res.status(500).json({ error: "Database error" });
-    }
-    res.json({ message: "Event stored", id: result.insertId });
-  });
+  try {
+    const [result] = await pool.query(
+      "INSERT INTO events (ch_no, status) VALUES (?, ?)",
+      [ch_no, status]
+    );
+    res.json({ success: true, id: result.insertId });
+  } catch (err) {
+    console.error("❌ Error inserting event:", err);
+    res.status(500).json({ success: false, error: err.message });
+  }
 });
 
-// ✅ API to fetch events (for testing)
-app.get("/events", (req, res) => {
-  db.query("SELECT * FROM events ORDER BY s_no DESC", (err, rows) => {
-    if (err) return res.status(500).json({ error: "Database error" });
+// ✅ Get all events
+app.get("/events", async (req, res) => {
+  try {
+    const [rows] = await pool.query(
+      "SELECT * FROM events ORDER BY created_at DESC"
+    );
     res.json(rows);
-  });
+  } catch (err) {
+    console.error("❌ Error fetching events:", err);
+    res.status(500).json({ error: "Failed to fetch events" });
+  }
 });
 
-// Start server
-app.listen(3000, () => {
-  console.log("🚀 Server running on http://localhost:3000");
+// ✅ Run server on PORT (not 3306!)
+const PORT = process.env.PORT || 3000;
+app.listen(PORT, () => {
+  console.log(`🚀 Server running on http://localhost:${PORT}`);
 });

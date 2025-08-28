@@ -4,20 +4,9 @@
   <meta charset="UTF-8">
   <title>Event Simulator</title>
   <style>
-    body { font-family: Arial, sans-serif;
-    text-align: center; }
-    .grid { display: grid;
-    grid-template-columns: repeat(10, 80px);
-    gap: 10px;
-    justify-content: center;
-    margin-top: 20px; }
-    button { width: 80px;
-    height: 80px;
-    font-size: 16px;
-    color: white;
-    border: none;
-    border-radius: 8px;
-    cursor: pointer; }
+    body { font-family: Arial, sans-serif; text-align: center; }
+    .grid { display: grid; grid-template-columns: repeat(10, 80px); gap: 10px; justify-content: center; margin-top: 20px; }
+    button { width: 80px; height: 80px; font-size: 16px; color: white; border: none; border-radius: 8px; cursor: pointer; }
     .green { background: green; }
     .red { background: red; }
   </style>
@@ -28,6 +17,11 @@
 
   <script>
     const grid = document.getElementById("grid");
+
+    // 🔹 Change this URL when you deploy to Render
+    const API_BASE = window.location.hostname === "localhost"
+      ? "http://localhost:3000"
+      : "https://your-app-name.onrender.com"; // <-- replace with Render backend URL
 
     // Create 100 buttons
     for (let i = 1; i <= 100; i++) {
@@ -50,7 +44,7 @@
         }
 
         // Send to backend
-        fetch("http://localhost:3000/event", {
+        fetch(`${API_BASE}/event`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
